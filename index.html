@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FSM Simulator</title>
+<style>
+:root{--bg:#f6f7f4;--panel:#fff;--ink:#1c2321;--mute:#5d6b66;--line:#cfd6d2;--accent:#1f6f5c;--run:#f2c230;--ok:#2e9e5b;--bad:#d64545;--node:#fff}
+:root[data-theme="dark"]{--bg:#141a18;--panel:#1c2421;--ink:#e6ece9;--mute:#97a8a1;--line:#35433e;--accent:#4cc2a1;--node:#1c2421}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Georgia,"Times New Roman",serif}
+header{padding:18px 24px 6px}
+h1{margin:0;font-size:26px;letter-spacing:.2px}
+header p{margin:2px 0 0;color:var(--mute)}
+main{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;padding:16px 24px 28px}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+h2{margin:0 0 8px;font-size:17px}
+label{display:block;margin:8px 0 2px;font-size:13px;color:var(--mute)}
+input,textarea,select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);font:14px ui-monospace,Menlo,Consolas,monospace}
+textarea{resize:vertical}
+button{padding:7px 12px;border:1px solid var(--accent);border-radius:5px;background:var(--accent);color:#fff;font:inherit;font-size:14px;cursor:pointer}
+:root[data-theme="dark"] button{color:#0d1411}:root[data-theme="dark"] button.alt{color:var(--accent)}
+button.alt{background:transparent;color:var(--accent)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--run);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#err{color:var(--bad);font-size:13px;margin-top:8px;white-space:pre-line}
+svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:block}
+.node circle.m{fill:var(--node);stroke:var(--ink);stroke-width:2;transition:fill .2s}
+.node circle.f{fill:none;stroke:var(--ink);stroke-width:2}
+.node text{fill:var(--ink);font:600 14px Georgia,serif;text-anchor:middle;dominant-baseline:central}
+.node.run circle.m{fill:var(--run)}.node.run text{fill:#1c2321}
+.node.ok circle.m{fill:var(--ok)}.node.ok text{fill:#fff}
+.node.bad circle.m{fill:var(--bad)}.node.bad text{fill:#fff}
+.e{fill:none;stroke:var(--ink);stroke-width:1.6}
+.lab{fill:var(--ink);font:13px ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+#tape{font:22px ui-monospace,Menlo,monospace;letter-spacing:3px;min-height:34px;margin:6px 0}
+#tape .d{color:var(--mute)}#tape .n{background:var(--run);color:#1c2321;padding:0 2px;border-radius:3px}
+#status{display:inline-block;margin-top:4px;padding:3px 14px;border-radius:5px;font-weight:700;color:#fff;background:var(--mute)}
+#status.ok{background:var(--ok)}#status.bad{background:var(--bad)}
+#log{margin:8px 0 0;padding-left:18px;font:13px ui-monospace,Menlo,monospace;max-height:150px;overflow:auto}
+.hint{font-size:12.5px;color:var(--mute);margin-top:6px}
+.e.act{stroke:var(--accent);stroke-width:3.2}
+#log li{cursor:pointer}#log li.cur{font-weight:700;color:var(--accent)}#log li.fut{opacity:.45}
+#bt{width:100%;border-collapse:collapse;margin-top:8px;font:13px ui-monospace,Menlo,monospace}#bt td,#bt th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}#bt tr[data-s]{cursor:pointer}.a{color:var(--ok);font-weight:700}.r{color:var(--bad);font-weight:700}
+svg{touch-action:none;cursor:grab}.node{cursor:move}
+</style>
+</head>
+<body>
+<header style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h1>FSM Simulator</h1><p>Simulator langkah demi langkah untuk DFA dan NFA</p></div><button class="alt" id="bTheme">Ganti tema</button></header>
+<main>
+<div>
+<section>
+<h2>Definisi mesin</h2>
+<label for="preset">Contoh</label>
+<select id="preset"><option value="dfa">DFA: string berakhiran "ab"</option><option value="nfa">NFA: string berakhiran "ab"</option><option value="eps">ε-NFA: (a|b)*a</option></select>
+<label for="states">Himpunan state (Q)</label><input id="states">
+<label for="start">State awal (q0)</label><input id="start">
+<label for="finals">State akhir (F)</label><input id="finals">
+<label for="alpha">Himpunan input (Σ)</label><input id="alpha">
+<label for="trans">Transisi (δ), satu per baris</label><textarea id="trans" rows="8"></textarea>
+<div class="hint">Format: <code>stateA:simbol&gt;stateB,stateC</code>. Gunakan <code>$</code> untuk ε (jangan masukkan ke Σ). Format <code>q0,a -&gt; q1</code> juga diterima. Baris berawalan # diabaikan.</div>
+<div class="row"><button id="build">Buat diagram</button></div>
+<div id="err" role="alert"></div>
+<div id="mtype" class="hint"></div>
+</section>
+</div>
+<div style="display:grid;gap:16px;align-content:start">
+<section style="padding:8px"><svg id="svg" viewBox="0 0 700 450" role="img" aria-label="Diagram FSM"></svg><div class="row" style="margin:6px 4px 2px"><button class="alt" id="bFit">Pas Layar</button><button class="alt" id="bLay">Auto-Layout</button><button class="alt" id="bSvg">Ekspor SVG</button><button class="alt" id="bPng">Ekspor PNG</button></div><div class="hint" style="margin:0 6px 4px">Seret node untuk memindahkannya, gulir untuk zoom, seret latar untuk menggeser.</div></section>
+<section>
+<h2>Simulasi string</h2>
+<label for="str">String uji</label><input id="str" value="aab" autocomplete="off">
+<div class="row">
+<button id="bStart">Start / Reset</button>
+<button id="bBack" class="alt">Step Backward</button>
+<button id="bFwd">Step Forward</button>
+<button id="bAll" class="alt">Run All</button>
+<button id="bPlay" class="alt">Putar Otomatis</button><select id="speed" aria-label="Kecepatan" style="width:auto"><option value="1200">Lambat</option><option value="700" selected>Normal</option><option value="300">Cepat</option></select>
+</div>
+<div id="tape" aria-live="polite"></div>
+<div>State aktif: <b id="active">-</b></div>
+<span id="status">Belum dimulai</span>
+<ol id="log"></ol>
+</section>
+<section><h2>Uji massal</h2><label for="batch">Satu string per baris</label><textarea id="batch" rows="4">aab
+ab
+ba
+abab</textarea><div class="row"><button id="bBatch">Uji semua</button></div><div id="bsum" class="hint"></div><table id="bt"></table></section>
+</div>
+</main>
+<footer style="padding:0 24px 24px;font-size:13px;color:var(--mute)">Terinspirasi dari <a href="https://ivanzuzak.info/noam/webapps/fsm_simulator/" style="color:var(--accent)">FSM Simulator</a> oleh Ivan Zuzak dan Vedrana Jankovic (proyek <a href="https://github.com/izuzak/noam" style="color:var(--accent)">noam</a>, Apache License 2.0). Kode di sini ditulis ulang dan dilokalkan ke bahasa Indonesia untuk tugas Teori Bahasa dan Otomata.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const R=24, EPS='ε';
+const presets={
+ dfa:{states:'q0,q1,q2',start:'q0',finals:'q2',alpha:'a,b',trans:'q0:a>q1\nq0:b>q0\nq1:a>q1\nq1:b>q2\nq2:a>q1\nq2:b>q0',str:'aab'},
+ nfa:{states:'q0,q1,q2',start:'q0',finals:'q2',alpha:'a,b',trans:'q0:a>q0,q1\nq0:b>q0\nq1:b>q2',str:'abab'},
+ eps:{states:'q0,q1,q2,q3',start:'q0',finals:'q3',alpha:'a,b',trans:'q0:$>q1\nq1:a>q1,q2\nq1:b>q1\nq2:$>q3',str:'bba'}
+};
+let M=null, hist=[], str='', started=false;
+
+function loadPreset(k){const p=presets[k];$('states').value=p.states;$('start').value=p.start;$('finals').value=p.finals;$('alpha').value=p.alpha;$('trans').value=p.trans;$('str').value=p.str;build();}
+
+function parse(){
+ const list=s=>s.split(/[\s,]+/).filter(Boolean);
+ const states=list($('states').value), start=list($('start').value)[0], finals=list($('finals').value), alpha=list($('alpha').value);
+ const err=[], T={}, edges={};
+ if(!states.length) err.push('Himpunan state tidak boleh kosong.');
+ if(!states.includes(start)) err.push('State awal harus anggota himpunan state.');
+ finals.forEach(f=>{if(!states.includes(f)) err.push('State akhir "'+f+'" tidak ada di himpunan state.');});
+ $('trans').value.split('\n').forEach((ln,i)=>{
+  ln=ln.trim(); if(!ln||ln[0]==='#') return;
+  let f,s0,rhs;
+  if(ln.includes('->')){const m=ln.split('->');[f,s0]=m[0].split(',').map(x=>x.trim());rhs=m[1];}
+  else{const m=ln.split('>'),l=(m[0]||'').split(':');if(m.length===2&&l.length===2){f=l[0].trim();s0=l[1].trim();rhs=m[1];}}
+  if(rhs===undefined){err.push('Baris '+(i+1)+': gunakan format "stateA:simbol>stateB,stateC".');return;}
+  const s=(s0==='e'||s0==='eps'||s0===EPS||s0==='$')?EPS:s0;
+  if(!states.includes(f)) err.push('Baris '+(i+1)+': state "'+f+'" tidak dikenal.');
+  if(s!==EPS&&!alpha.includes(s)) err.push('Baris '+(i+1)+': simbol "'+s+'" tidak ada di Σ.');
+  list(rhs).forEach(t=>{
+   if(!states.includes(t)){err.push('Baris '+(i+1)+': state tujuan "'+t+'" tidak dikenal.');return;}
+   (T[f+'|'+s]=T[f+'|'+s]||new Set()).add(t);
+   (edges[f+'|'+t]=edges[f+'|'+t]||new Set()).add(s);
+  });
+ });
+ return {states,start,finals,alpha,T,edges,err};
+}
+
+function closure(set,T){
+ const out=new Set(set), stack=[...set];
+ while(stack.length){const s=stack.pop();for(const t of T[s+'|'+EPS]||[]) if(!out.has(t)){out.add(t);stack.push(t);}}
+ return out;
+}
+
+function build(){
+ const m=parse(); $('err').textContent=m.err.join('\n');
+ if(m.err.length) return;
+ M=m; layout(); fit(); drawGraph(); showType(); resetSim(false);
+}
+
+function drawGraph(){
+ const pos=P, ps=M.states.map(q=>P[q]), mx=ps.reduce((a,p)=>a+p.x,0)/ps.length, my=ps.reduce((a,p)=>a+p.y,0)/ps.length;
+ M.states.forEach(q=>{const p=pos[q];let dx=p.x-mx,dy=p.y-my;if(Math.hypot(dx,dy)<1){dx=0;dy=-1;}p.a=Math.atan2(dy,dx);});
+ let h='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor" style="color:var(--ink)"/></marker></defs><g id="vp" transform="translate('+V.x+','+V.y+') scale('+V.k+')">';
+ const rot=(v,t)=>({x:v.x*Math.cos(t)-v.y*Math.sin(t),y:v.x*Math.sin(t)+v.y*Math.cos(t)});
+ for(const k in M.edges){
+  const [f,t]=k.split('|'), p=pos[f], q=pos[t], lab=[...M.edges[k]].join(',');
+  if(f===t){
+   const u={x:Math.cos(p.a),y:Math.sin(p.a)}, a=rot(u,-.6), b=rot(u,.6), c1=rot(u,-.5), c2=rot(u,.5), L=R+58;
+   h+='<path class="e" data-k="'+k+'" marker-end="url(#ar)" d="M'+(p.x+a.x*R)+','+(p.y+a.y*R)+' C'+(p.x+c1.x*L)+','+(p.y+c1.y*L)+' '+(p.x+c2.x*L)+','+(p.y+c2.y*L)+' '+(p.x+b.x*(R+3))+','+(p.y+b.y*(R+3))+'"/>';
+   h+='<text class="lab" x="'+(p.x+u.x*(R+50))+'" y="'+(p.y+u.y*(R+50))+'">'+lab+'</text>';
+  }else{
+   const dx=q.x-p.x, dy=q.y-p.y, d=Math.hypot(dx,dy), nx=-dy/d, ny=dx/d, off=M.edges[t+'|'+f]?55:0;
+   const c={x:(p.x+q.x)/2+nx*off,y:(p.y+q.y)/2+ny*off};
+   const u1=Math.hypot(c.x-p.x,c.y-p.y), u2=Math.hypot(c.x-q.x,c.y-q.y);
+   const s={x:p.x+(c.x-p.x)/u1*R,y:p.y+(c.y-p.y)/u1*R}, e={x:q.x+(c.x-q.x)/u2*(R+3),y:q.y+(c.y-q.y)/u2*(R+3)};
+   h+='<path class="e" data-k="'+k+'" marker-end="url(#ar)" d="M'+s.x+','+s.y+' Q'+c.x+','+c.y+' '+e.x+','+e.y+'"/>';
+   h+='<text class="lab" x="'+((p.x+q.x)/2+nx*(off/2+13))+'" y="'+((p.y+q.y)/2+ny*(off/2+13))+'">'+lab+'</text>';
+  }
+ }
+ const sp=pos[M.start];
+ h+='<path class="e" marker-end="url(#ar)" d="M'+(sp.x-R-42)+','+sp.y+' L'+(sp.x-R-3)+','+sp.y+'"/>';
+ M.states.forEach((s,i)=>{const p=pos[s];
+  h+='<g class="node" id="n'+i+'"><circle class="m" cx="'+p.x+'" cy="'+p.y+'" r="'+R+'"/>'+(M.finals.includes(s)?'<circle class="f" cx="'+p.x+'" cy="'+p.y+'" r="'+(R-5)+'"/>':'')+'<text x="'+p.x+'" y="'+p.y+'">'+s+'</text></g>';});
+ $('svg').innerHTML=h+'</g>';
+}
+
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let full=[], ptr=0, timer=null;
+function stopPlay(){clearInterval(timer);timer=null;$('bPlay').textContent='Putar Otomatis';}
+function compute(t){
+ const h=[{set:closure(new Set([M.start]),M.T)}];
+ for(const ch of t){const nx=new Set();h[h.length-1].set.forEach(q=>(M.T[q+'|'+ch]||[]).forEach(x=>nx.add(x)));h.push({set:closure(nx,M.T),sym:ch});}
+ return h;
+}
+const isAcc=set=>[...set].some(q=>M.finals.includes(q));
+function resetSim(begin){ if(!M) return; stopPlay(); str=$('str').value.trim(); started=begin; ptr=0; full=compute(str); render(); }
+function fwd(){ if(!started) resetSim(true); if(ptr<str.length){ptr++;render();} }
+function back(){ if(started&&ptr>0){ptr--;render();} }
+function runAll(){ if(!started) resetSim(true); ptr=str.length; render(); }
+function jump(i){ stopPlay(); started=true; ptr=i; render(); }
+function togglePlay(){
+ if(!M) return; if(timer){stopPlay();return;}
+ if(!started) resetSim(true);
+ if(ptr>=str.length) ptr=0;
+ $('bPlay').textContent='Jeda'; render();
+ timer=setInterval(()=>{ if(ptr>=str.length){stopPlay();render();return;} ptr++; render(); },+$('speed').value);
+}
+function machineType(){
+ if(Object.keys(M.edges).some(k=>M.edges[k].has(EPS))) return ['ε-NFA','Ada transisi ε ($).'];
+ let multi=null,miss=null;
+ for(const q of M.states)for(const a of M.alpha){const c=(M.T[q+'|'+a]||new Set()).size;
+  if(c>1&&!multi)multi=q+' dengan "'+a+'" menuju '+c+' state';
+  if(c===0&&!miss)miss=q+' tidak punya transisi untuk "'+a+'"';}
+ if(multi) return ['NFA','Satu simbol bisa menuju banyak state: '+multi+'.'];
+ if(miss) return ['DFA (parsial)','Tiap pasangan state-simbol punya paling banyak satu tujuan, tetapi '+miss+'. Transisi yang hilang berarti string ditolak.'];
+ return ['DFA','Setiap state punya tepat satu transisi untuk setiap simbol, tanpa ε.'];
+}
+function showType(){const [t,why]=machineType();$('mtype').innerHTML='<b>Tipe mesin: '+t+'</b>. '+esc(why);}
+function render(){
+ if(!M) return;
+ const done=started&&ptr===str.length, cur=started?full[ptr].set:new Set(), acc=isAcc(cur);
+ M.states.forEach((s,i)=>{const g=$('n'+i);if(g)g.setAttribute('class','node'+(cur.has(s)?(done?(acc?' ok':' bad'):' run'):''));});
+ const on=new Set();
+ if(started){const prev=ptr>0?full[ptr-1].set:null, sym=ptr>0?full[ptr].sym:null;
+  for(const k in M.edges){const [f,t]=k.split('|'),L=M.edges[k];
+   if((prev&&prev.has(f)&&L.has(sym)&&cur.has(t))||(L.has(EPS)&&cur.has(f)&&cur.has(t))) on.add(k);}}
+ document.querySelectorAll('#svg .e[data-k]').forEach(e=>e.classList.toggle('act',on.has(e.dataset.k)));
+ $('tape').innerHTML=started?'<span class="d">'+esc(str.slice(0,ptr))+'</span>'+(ptr<str.length?'<span class="n">'+esc(str[ptr])+'</span>'+esc(str.slice(ptr+1)):''):(esc(str)||'(string kosong)');
+ $('active').textContent=started?(cur.size?'{'+[...cur].join(', ')+'}':'∅ (tidak ada state aktif)'):'-';
+ const st=$('status');
+ if(!started){st.textContent='Belum dimulai';st.className='';}
+ else if(done){st.textContent=acc?'ACCEPTED':'REJECTED';st.className=acc?'ok':'bad';}
+ else{st.textContent='Berjalan: simbol ke-'+ptr+' dari '+str.length;st.className='';}
+ $('log').innerHTML=started?full.map((h,i)=>'<li data-i="'+i+'" class="'+(i===ptr?'cur':i>ptr?'fut':'')+'">'+(i?'δ(· , '+esc(h.sym)+') → ':'awal → ')+'{'+[...h.set].join(', ')+'}</li>').join(''):'';
+ $('bFwd').disabled=started&&done; $('bBack').disabled=!started||ptr<1;
+}
+function exportBox(){const b=bbox();return [b.x0,b.y0,b.x1-b.x0,b.y1-b.y0];}
+function svgString(){
+ const cs=getComputedStyle(document.documentElement), v=n=>cs.getPropertyValue(n).trim();
+ const c=$('svg').cloneNode(true); c.removeAttribute('style'); c.removeAttribute('class');
+ const vp=c.querySelector('#vp'); if(vp) vp.removeAttribute('transform');
+ const [x,y,w,h]=exportBox(); c.setAttribute('viewBox',x+' '+y+' '+w+' '+h); c.setAttribute('width',w); c.setAttribute('height',h); c.setAttribute('xmlns','http://www.w3.org/2000/svg');
+ const mp=c.querySelector('marker path'); if(mp){mp.removeAttribute('style');mp.setAttribute('fill',v('--ink'));}
+ const css='.e{fill:none;stroke:'+v('--ink')+';stroke-width:1.6}.e.act{stroke:'+v('--accent')+';stroke-width:3.2}.lab{fill:'+v('--ink')+';font:13px monospace;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:'+v('--panel')+';stroke-width:4px}.node circle.m{fill:'+v('--node')+';stroke:'+v('--ink')+';stroke-width:2}.node circle.f{fill:none;stroke:'+v('--ink')+';stroke-width:2}.node text{fill:'+v('--ink')+';font:600 14px Georgia,serif;text-anchor:middle;dominant-baseline:central}.node.run circle.m{fill:'+v('--run')+'}.node.run text{fill:#1c2321}.node.ok circle.m{fill:'+v('--ok')+'}.node.bad circle.m{fill:'+v('--bad')+'}.node.ok text,.node.bad text{fill:#fff}';
+ c.insertAdjacentHTML('afterbegin','<style>'+css+'</style><rect x="'+(x-2000)+'" y="'+(y-2000)+'" width="'+(w+4000)+'" height="'+(h+4000)+'" fill="'+v('--panel')+'"/>');
+ return [new XMLSerializer().serializeToString(c),w,h];
+}
+function dl(u,name){const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);}
+$('build').onclick=build;
+$('preset').onchange=e=>loadPreset(e.target.value);
+$('bStart').onclick=()=>resetSim(true);
+$('bFwd').onclick=fwd; $('bBack').onclick=back; $('bAll').onclick=()=>{resetSim(true);runAll();};
+$('str').addEventListener('input',()=>resetSim(false));
+$('bPlay').onclick=togglePlay;
+$('speed').onchange=()=>{if(timer){stopPlay();togglePlay();}};
+$('log').onclick=e=>{const li=e.target.closest('li');if(li&&started)jump(+li.dataset.i);};
+$('bBatch').onclick=()=>{ if(!M) return;
+ const L=$('batch').value.split('\n').map(x=>x.trim()).filter(Boolean); let ok=0;
+ const rows=L.map(t=>{const h=compute(t),a=isAcc(h[h.length-1].set);if(a)ok++;return '<tr data-s="'+esc(t)+'"><td>'+esc(t)+'</td><td class="'+(a?'a':'r')+'">'+(a?'ACCEPTED':'REJECTED')+'</td></tr>';});
+ $('bt').innerHTML=rows.length?'<tr><th>String</th><th>Hasil</th></tr>'+rows.join(''):'';
+ $('bsum').textContent=rows.length?ok+' diterima, '+(rows.length-ok)+' ditolak dari '+rows.length+' string. Klik baris untuk memuatnya ke simulator.':'Tidak ada string.';
+};
+$('bt').onclick=e=>{const tr=e.target.closest('tr[data-s]');if(tr){$('str').value=tr.dataset.s;resetSim(true);}};
+$('bSvg').onclick=()=>{if(!M)return;dl(URL.createObjectURL(new Blob([svgString()[0]],{type:'image/svg+xml'})),'fsm-diagram.svg');};
+$('bPng').onclick=()=>{if(!M)return;const [t,w,h]=svgString(),img=new Image();
+ img.onload=()=>{const cv=document.createElement('canvas');cv.width=w*2;cv.height=h*2;const g=cv.getContext('2d');g.scale(2,2);g.drawImage(img,0,0,w,h);cv.toBlob(b=>dl(URL.createObjectURL(b),'fsm-diagram.png'));};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t);};
+function setTheme(t){document.documentElement.dataset.theme=t;$('bTheme').textContent=t==='dark'?'Mode Terang':'Mode Gelap';try{localStorage.setItem('fsm-theme',t);}catch(e){}}
+let th=null;try{th=localStorage.getItem('fsm-theme');}catch(e){}
+setTheme(th||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
+$('bTheme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+let P={}, V={k:1,x:0,y:0}, drag=null;
+function layout(){const n=M.states.length,rad=n<2?0:Math.min(175,55+n*30);P={};
+ M.states.forEach((q,i)=>{const a=-Math.PI/2+2*Math.PI*i/n;P[q]={x:350+rad*Math.cos(a),y:225+rad*Math.sin(a)};});}
+function bbox(){const ps=M.states.map(q=>P[q]);return {x0:Math.min(...ps.map(p=>p.x))-90,x1:Math.max(...ps.map(p=>p.x))+90,y0:Math.min(...ps.map(p=>p.y))-90,y1:Math.max(...ps.map(p=>p.y))+90};}
+function applyV(){const g=$('vp');if(g)g.setAttribute('transform','translate('+V.x+','+V.y+') scale('+V.k+')');}
+function fit(){const b=bbox(),w=b.x1-b.x0,h=b.y1-b.y0,k=Math.min(700/w,450/h,2.2);V={k:k,x:(700-w*k)/2-b.x0*k,y:(450-h*k)/2-b.y0*k};applyV();}
+function toSvg(e){const sv=$('svg'),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(sv.getScreenCTM().inverse());}
+$('svg').addEventListener('pointerdown',e=>{
+ if(!M) return; const s=toSvg(e), g=e.target.closest('.node');
+ if(g){const q=M.states[+g.id.slice(1)];drag={t:'n',q:q,dx:P[q].x-(s.x-V.x)/V.k,dy:P[q].y-(s.y-V.y)/V.k};}
+ else drag={t:'p',sx:s.x,sy:s.y,vx:V.x,vy:V.y};
+ $('svg').setPointerCapture(e.pointerId);
+});
+$('svg').addEventListener('pointermove',e=>{
+ if(!drag) return; const s=toSvg(e);
+ if(drag.t==='n'){P[drag.q].x=(s.x-V.x)/V.k+drag.dx;P[drag.q].y=(s.y-V.y)/V.k+drag.dy;drawGraph();render();}
+ else{V.x=drag.vx+(s.x-drag.sx);V.y=drag.vy+(s.y-drag.sy);applyV();}
+});
+['pointerup','pointercancel'].forEach(t=>$('svg').addEventListener(t,()=>{drag=null;}));
+$('svg').addEventListener('wheel',e=>{
+ e.preventDefault(); const s=toSvg(e), k=Math.min(4,Math.max(.3,V.k*(e.deltaY<0?1.15:1/1.15)));
+ V.x=s.x-(s.x-V.x)*k/V.k; V.y=s.y-(s.y-V.y)*k/V.k; V.k=k; applyV();
+},{passive:false});
+$('bFit').onclick=()=>{if(M)fit();};
+$('bLay').onclick=()=>{if(!M)return;layout();fit();drawGraph();render();};
+loadPreset('dfa');
+</script>
+</body>
+</html>
