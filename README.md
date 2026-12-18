@@ -4,7 +4,7 @@ Aplikasi web interaktif untuk mensimulasikan **DFA**, **NFA**, dan **ε-NFA** la
 
 Dibuat sebagai tugas project mata kuliah **Teori Bahasa dan Otomata**.
 
-**Demo online:** `https://USERNAME.github.io/fsm-simulator/` atau `https://NAMA-PROYEK.vercel.app`
+**Demo online:** https://faisallzz.github.io/fsm_simulator/
 
 ## Fitur
 
